@@ -6,7 +6,7 @@ export PDK_DIR                  = $(PWD)/../PDK/
 # ============================================================
 # Design settings
 # ============================================================
-export ENV_DESIGN               = s13207
+export ENV_DESIGN               = counter
 export ENV_DESIGN_DIR           = $(PWD)/data/$(ENV_DESIGN)
 export ENV_MMMC                 = $(ENV_DESIGN_DIR)/mmmc_45Gate.view
 export ENV_DEFINE               =
@@ -52,11 +52,17 @@ export LEC_FILE                 = $(GENUS_OUTPUT_DIR)/rtl2final.lec.do
 # ============================================================
 export TECH_SIZE                = 45
 export ENV_NETLIST              = $(GENUS_OUTPUT_DIR)/syn_opt/$(ENV_DESIGN).v
-export ENV_FLOORPLAN_FILE       = $(ENV_DESIGN_DIR)/floorplan/s13207_45Gate.fp
+export ENV_FLOORPLAN_FILE       = $(ENV_DESIGN_DIR)/floorplan/$(ENV_DESIGN).fp
 export ENV_LEF_FILES            = $(PDK_DIR)/NanGate45/lef/NangateOpenCellLibrary.tech.lef $(PDK_DIR)/NanGate45/lef/NangateOpenCellLibrary.macro.mod.lef
 export ENV_POWER_NETS           = VDD
 export ENV_GROUND_NETS          = VSS
 export ENV_INNOVUS_FP           = innovus
+
+export BOTTOM_ROUTING_METAL     = metal2
+export BOTTOM_ROUTING_METAL_NUM = 2
+export TOP_ROUTING_METAL        = metal6
+export TOP_ROUTING_METAL_NUM    = 6
+
 
 export INNOVUS_FP_RUN_DIR       = $(PWD)/run/innovus_fp
 export INNOVUS_FP_OUTPUT_DIR    = $(INNOVUS_FP_RUN_DIR)/out
@@ -81,8 +87,8 @@ export INNOVUS_OPTS             = -stylus
 # ============================================================
 export ENV_FILLER_CELLS         = FILLCELL_X1 FILLCELL_X2 FILLCELL_X4 FILLCELL_X8 FILLCELL_X16 FILLCELL_X32
 
-export TOP_CTS_LAYER_name       = metal9
-export TOP_CTS_LAYER_num        = 9
+export TOP_CTS_LAYER_name       = metal6
+export TOP_CTS_LAYER_num        = 6
 export BOT_CTS_LAYER_name       = metal2
 export BOT_CTS_LAYER_num        = 2
 
@@ -99,7 +105,8 @@ export INNOVUS_IMPL_OPTS        = -stylus
 # ============================================================
 # Innovus Debug
 # ============================================================
-export ENV_DB                   = $(PWD)/run/innovus_impl/db/DB.$(ENV_DESIGN).Route.enc
+# export ENV_DB                   = $(PWD)/run/innovus_impl/db/DB.$(ENV_DESIGN).Route.enc
+export ENV_DB                   = $(PWD)/run/innovus_impl/db/fix_hold.innovus.db
 export ENV_INNOVUS_DEBUG        = innovus
 export INNOVUS_DEBUG_OPTS       = -stylus
 export INNOVUS_DEBUG_SCRIPT     = $(FLOW_DIR)/flow.innovus.debug.tcl
@@ -185,6 +192,50 @@ export VOLTUS_GUI_RAIL_STATE     = $(VOLTUS_DYNAMIC_RAIL_DIR)/CORE_125C_dynamic_
 
 
 export VOLTUS_GUI_PLOT           = ir
+
+
+# ============================================================
+# Simulation settings (xrun + SDF)
+# ============================================================
+export ENV_XRUN                 = xrun
+
+export SIM_TOP                  = counter_tb
+
+export SIM_NETLIST              = $(INNOVUS_IMPL_OUTPUT_DIR)/$(ENV_DESIGN).v
+export SIM_STDCELL_MODEL        = $(PDK_DIR)/NanGate45/verilog/NangateOpenCellLibrary.v
+export SIM_TB                   = $(ENV_DESIGN_DIR)/$(SIM_TOP).syn.sv
+
+export SIM_FILES                = \
+	$(SIM_TB) \
+	$(SIM_NETLIST) \
+	-v $(SIM_STDCELL_MODEL)
+
+
+export SIM_SDF_FILE             = $(INNOVUS_IMPL_OUTPUT_DIR)/$(ENV_DESIGN).sdf
+export SIM_SDF_SCOPE            = $(SIM_TOP).top_dut
+export SIM_SDF_MTM              = MAXIMUM
+export SIM_SDF_LOG              = sdf.log
+
+export SIM_RUN_DIR              = $(PWD)/run/sim.sdf
+export SIM_LOG_DIR              = $(SIM_RUN_DIR)/logs
+export SIM_LOG                  = $(SIM_LOG_DIR)/xrun.log
+
+export SIM_OPTS                 = \
+	-access +rw \
+	-clean \
+	-seed random \
+	-timescale 1ns/1ps \
+	-disable_sem2009 \
+	-nowarn "SVECSZ" \
+	-nowarn "CUVWSI"
+
+SIM_SDF_DEFINES :=
+
+ifneq ($(strip $(SIM_SDF_FILE)),)
+SIM_SDF_DEFINES += +define+SDF_FILE=\"$(SIM_SDF_FILE)\"
+SIM_SDF_DEFINES += +define+SDF_MTM=\"$(SIM_SDF_MTM)\"
+SIM_SDF_DEFINES += +define+SDF_SCOPE=\"$(SIM_SDF_SCOPE)\"
+endif
 
 # ============================================================
 # Targets
@@ -370,6 +421,59 @@ voltus.gui: $(VOLTUS_RUN_DIR)
 	cd "$(VOLTUS_RUN_DIR)" && $(ENV_VOLTUS) $(VOLTUS_OPTS) \
 		-log "$(VOLTUS_GUI_LOG)" \
 		-init "$(VOLTUS_GUI_SCRIPT)"
+
+
+# ----------------------------------------
+# Simulation with SDF annotation
+# ----------------------------------------
+$(SIM_RUN_DIR) $(SIM_LOG_DIR):
+	mkdir -p "$@"
+
+sim_sdf: $(SIM_RUN_DIR) $(SIM_LOG_DIR)
+	@echo "=== Starting Simulation with SDF (no GUI) ==="
+	@echo "Top:    $(SIM_TOP)"
+	@echo "Netlist:$(SIM_NETLIST)"
+	@echo "SDF:    $(if $(strip $(SIM_SDF_FILE)),$(SIM_SDF_FILE),<none>)"
+	@echo "Scope:  $(SIM_SDF_SCOPE)"
+	@echo "MTM:    $(SIM_SDF_MTM)"
+	@test -f "$(SIM_NETLIST)" || { echo "ERROR: Netlist not found: $(SIM_NETLIST)"; exit 1; }
+	@if [ -n "$(strip $(SIM_SDF_FILE))" ]; then \
+		test -f "$(SIM_SDF_FILE)" || { echo "ERROR: SDF not found: $(SIM_SDF_FILE)"; exit 1; }; \
+	fi
+	cd "$(SIM_RUN_DIR)" && \
+		set -o pipefail; \
+		$(ENV_XRUN) $(SIM_OPTS) $(SIM_SDF_DEFINES) \
+			$(SIM_FILES) \
+			-top $(SIM_TOP) \
+			2>&1 | tee "$(SIM_LOG)"
+	@echo "=== Simulation Complete ==="
+	@echo "Log saved to: $(SIM_LOG)"
+
+
+# ----------------------------------------
+# Simulation with SDF annotation (GUI)
+# ----------------------------------------
+sim_sdf_gui: $(SIM_RUN_DIR) $(SIM_LOG_DIR)
+	@echo "=== Starting Simulation with SDF (GUI) ==="
+	@echo "Top:    $(SIM_TOP)"
+	@echo "Netlist:$(SIM_NETLIST)"
+	@echo "SDF:    $(if $(strip $(SIM_SDF_FILE)),$(SIM_SDF_FILE),<none>)"
+	@echo "Scope:  $(SIM_SDF_SCOPE)"
+	@echo "MTM:    $(SIM_SDF_MTM)"
+	@test -f "$(SIM_NETLIST)" || { echo "ERROR: Netlist not found: $(SIM_NETLIST)"; exit 1; }
+	@if [ -n "$(strip $(SIM_SDF_FILE))" ]; then \
+		test -f "$(SIM_SDF_FILE)" || { echo "ERROR: SDF not found: $(SIM_SDF_FILE)"; exit 1; }; \
+	fi
+	cd "$(SIM_RUN_DIR)" && \
+		set -o pipefail; \
+		$(ENV_XRUN) $(SIM_OPTS) $(SIM_SDF_DEFINES) \
+			-gui \
+			$(SIM_FILES) \
+			-top $(SIM_TOP) \
+			2>&1 | tee "$(SIM_LOG)"
+	@echo "=== Simulation Complete ==="
+	@echo "Log saved to: $(SIM_LOG)"
+
 
 # ----------------------------------------
 # Clean
