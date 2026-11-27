@@ -208,9 +208,6 @@ export SIM_OPTS                 = \
 	-nowarn "SVECSZ" \
 	-nowarn "CUVWSI"
 
-SIM_GUI ?= 0
-SIM_GUI_OPTS = $(if $(filter 1,$(SIM_GUI)),-gui +define+GUI)
-
 # ============================================================
 # RTL simulation settings (make sim_rtl)
 # ============================================================
@@ -243,9 +240,6 @@ export SIM_SDF_SCOPE            = $(SIM_TOP).top_dut
 export SIM_SDF_MTM              = MAXIMUM
 export SIM_SDF_LOG              = sdf.log
 
-export SIM_RUN_DIR              = $(PWD)/run/sim.sdf
-export SIM_LOG_DIR              = $(SIM_RUN_DIR)/logs
-export SIM_LOG                  = $(SIM_LOG_DIR)/xrun.log
 
 SIM_SDF_DEFINES :=
 
@@ -442,87 +436,54 @@ voltus.gui: $(VOLTUS_RUN_DIR)
 
 
 # ----------------------------------------
-# Simulation with SDF annotation
+# RTL simulation
 # ----------------------------------------
-$(SIM_RUN_DIR) $(SIM_LOG_DIR):
-	mkdir -p "$@"
-
-sim_sdf: $(SIM_RUN_DIR) $(SIM_LOG_DIR)
-	@echo "=== Starting Simulation with SDF (no GUI) ==="
-	@echo "Top:    $(SIM_TOP)"
-	@echo "Netlist:$(SIM_NETLIST)"
-	@echo "SDF:    $(if $(strip $(SIM_SDF_FILE)),$(SIM_SDF_FILE),<none>)"
-	@echo "Scope:  $(SIM_SDF_SCOPE)"
-	@echo "MTM:    $(SIM_SDF_MTM)"
-	@test -f "$(SIM_NETLIST)" || { echo "ERROR: Netlist not found: $(SIM_NETLIST)"; exit 1; }
-	@if [ -n "$(strip $(SIM_SDF_FILE))" ]; then \
-		test -f "$(SIM_SDF_FILE)" || { echo "ERROR: SDF not found: $(SIM_SDF_FILE)"; exit 1; }; \
-	fi
-	cd "$(SIM_RUN_DIR)" && \
-		set -o pipefail; \
-		$(ENV_XRUN) $(SIM_OPTS) $(SIM_SDF_DEFINES) \
-			$(SIM_FILES) \
-			-top $(SIM_TOP) \
-			2>&1 | tee "$(SIM_LOG)"
-	@echo "=== Simulation Complete ==="
-	@echo "Log saved to: $(SIM_LOG)"
-
+sim_rtl sim_rtl_no_gui: SHELL := /bin/bash
+sim_rtl sim_rtl_no_gui:
+	@echo "=== Starting RTL Simulation ($@) ==="
+	@test -f "$(SIM_RTL_TB)" || { echo "ERROR: File not found: $(SIM_RTL_TB)"; exit 1; }
+	mkdir -p "$(CURDIR)/run/$@/logs"
+	cd "$(CURDIR)/run/$@" && set -o pipefail && \
+		$(ENV_XRUN) $(SIM_OPTS) $(SIM_RTL_OPTS) \
+			$(if $(filter sim_rtl,$@),-gui +define+GUI) \
+			"$(SIM_RTL_TB)" $(SIM_RTL_FILES) -top $(SIM_RTL_TOP) 2>&1 | tee logs/xrun.log
+	@echo "Log saved to: $(CURDIR)/run/$@/logs/xrun.log"
 
 # ----------------------------------------
-# Simulation with SDF annotation (GUI)
+# Netlist with SDF simulation
 # ----------------------------------------
-sim_sdf_gui: $(SIM_RUN_DIR) $(SIM_LOG_DIR)
-	@echo "=== Starting Simulation with SDF (GUI) ==="
-	@echo "Top:    $(SIM_TOP)"
-	@echo "Netlist:$(SIM_NETLIST)"
-	@echo "SDF:    $(if $(strip $(SIM_SDF_FILE)),$(SIM_SDF_FILE),<none>)"
-	@echo "Scope:  $(SIM_SDF_SCOPE)"
-	@echo "MTM:    $(SIM_SDF_MTM)"
-	@test -f "$(SIM_NETLIST)" || { echo "ERROR: Netlist not found: $(SIM_NETLIST)"; exit 1; }
-	@if [ -n "$(strip $(SIM_SDF_FILE))" ]; then \
-		test -f "$(SIM_SDF_FILE)" || { echo "ERROR: SDF not found: $(SIM_SDF_FILE)"; exit 1; }; \
-	fi
-	cd "$(SIM_RUN_DIR)" && \
-		set -o pipefail; \
-		$(ENV_XRUN) $(SIM_OPTS) $(SIM_SDF_DEFINES) \
-			-gui \
-			$(SIM_FILES) \
-			-top $(SIM_TOP) \
-			2>&1 | tee "$(SIM_LOG)"
-	@echo "=== Simulation Complete ==="
-	@echo "Log saved to: $(SIM_LOG)"
-
+sim_netlist sim_netlist_no_gui: SHELL := /bin/bash
+sim_netlist sim_netlist_no_gui:
+	@echo "=== Starting Netlist with SDF Simulation ($@) ==="
+	@test -f "$(SIM_TB)" || { echo "ERROR: File not found: $(SIM_TB)"; exit 1; }
+	@test -f "$(SIM_NETLIST)" || { echo "ERROR: File not found: $(SIM_NETLIST)"; exit 1; }
+	@test -f "$(SIM_STDCELL_MODEL)" || { echo "ERROR: File not found: $(SIM_STDCELL_MODEL)"; exit 1; }
+	@test -f "$(SIM_SDF_FILE)" || { echo "ERROR: File not found: $(SIM_SDF_FILE)"; exit 1; }
+	mkdir -p "$(CURDIR)/run/$@/logs"
+	cd "$(CURDIR)/run/$@" && set -o pipefail && \
+		$(ENV_XRUN) $(SIM_OPTS) $(SIM_NETLIST_OPTS) $(SIM_SDF_DEFINES) \
+			$(if $(filter sim_netlist,$@),-gui +define+GUI) \
+			$(SIM_FILES) -top $(SIM_TOP) 2>&1 | tee logs/xrun.log
+	@echo "Log saved to: $(CURDIR)/run/$@/logs/xrun.log"
 
 # ----------------------------------------
-# Lab 6 simulation modes
+# Netlist without SDF simulation
 # ----------------------------------------
-sim_rtl: LAB6_SIM_INPUTS = "$(SIM_RTL_TB)" $(SIM_RTL_FILES)
-sim_rtl: LAB6_SIM_REQUIRED = "$(SIM_RTL_TB)"
-sim_rtl: LAB6_SIM_TOP = $(SIM_RTL_TOP)
-sim_rtl: LAB6_SIM_OPTS = $(SIM_RTL_OPTS)
+sim_netlist_no_sdf sim_netlist_no_sdf_no_gui: SHELL := /bin/bash
+sim_netlist_no_sdf sim_netlist_no_sdf_no_gui:
+	@echo "=== Starting Netlist without SDF Simulation ($@) ==="
+	@test -f "$(SIM_TB)" || { echo "ERROR: File not found: $(SIM_TB)"; exit 1; }
+	@test -f "$(SIM_NETLIST)" || { echo "ERROR: File not found: $(SIM_NETLIST)"; exit 1; }
+	@test -f "$(SIM_STDCELL_MODEL)" || { echo "ERROR: File not found: $(SIM_STDCELL_MODEL)"; exit 1; }
+	mkdir -p "$(CURDIR)/run/$@/logs"
+	cd "$(CURDIR)/run/$@" && set -o pipefail && \
+		$(ENV_XRUN) $(SIM_OPTS) $(SIM_NETLIST_OPTS) \
+			$(if $(filter sim_netlist_no_sdf,$@),-gui +define+GUI) \
+			$(SIM_FILES) -top $(SIM_TOP) 2>&1 | tee logs/xrun.log
+	@echo "Log saved to: $(CURDIR)/run/$@/logs/xrun.log"
 
-sim_netlist sim_netlist_mo_sdf: LAB6_SIM_TOP = $(SIM_TOP)
-sim_netlist sim_netlist_mo_sdf: LAB6_SIM_OPTS = $(SIM_NETLIST_OPTS)
-sim_netlist sim_netlist_mo_sdf: LAB6_SIM_INPUTS = $(SIM_FILES)
-sim_netlist sim_netlist_mo_sdf: LAB6_SIM_REQUIRED = "$(SIM_TB)" "$(SIM_NETLIST)" "$(SIM_STDCELL_MODEL)"
-
-sim_netlist_mo_sdf: LAB6_SIM_REQUIRED += "$(SIM_SDF_FILE)"
-sim_netlist_mo_sdf: LAB6_SIM_DEFINES = $(SIM_SDF_DEFINES)
-sim_netlist_mo_sdf: LAB6_SIM_CHECK_SDF = test -n "$(strip $(SIM_SDF_FILE))" || { echo "ERROR: SIM_SDF_FILE is empty."; exit 1; }
-
-sim_rtl sim_netlist sim_netlist_mo_sdf: SHELL := /bin/bash
-sim_rtl sim_netlist sim_netlist_mo_sdf: LAB6_SIM_DIR = $(CURDIR)/run/$@
-sim_rtl sim_netlist sim_netlist_mo_sdf:
-	@$(if $(LAB6_SIM_CHECK_SDF),$(LAB6_SIM_CHECK_SDF),:)
-	@for input in $(LAB6_SIM_REQUIRED); do \
-		test -f "$$input" || { echo "ERROR: File not found: $$input"; exit 1; }; \
-	done
-	mkdir -p "$(LAB6_SIM_DIR)/logs"
-	cd "$(LAB6_SIM_DIR)" && set -o pipefail && \
-		$(ENV_XRUN) $(SIM_OPTS) $(LAB6_SIM_OPTS) $(SIM_GUI_OPTS) $(LAB6_SIM_DEFINES) \
-			$(LAB6_SIM_INPUTS) -top $(LAB6_SIM_TOP) 2>&1 | tee "logs/xrun.log"
-
-.PHONY: sim_rtl sim_netlist sim_netlist_mo_sdf
+.PHONY: sim_rtl sim_rtl_no_gui sim_netlist sim_netlist_no_gui \
+        sim_netlist_no_sdf sim_netlist_no_sdf_no_gui
 
 # ----------------------------------------
 # Clean
