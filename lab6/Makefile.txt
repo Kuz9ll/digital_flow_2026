@@ -195,20 +195,47 @@ export VOLTUS_GUI_PLOT           = ir
 
 
 # ============================================================
-# Simulation settings (xrun + SDF)
+# Common simulation settings
 # ============================================================
 export ENV_XRUN                 = xrun
 
-export SIM_TOP                  = counter_tb
+export SIM_OPTS                 = \
+	-access +rw \
+	-clean \
+	-seed random \
+	-timescale 1ns/1ps \
+	-disable_sem2009 \
+	-nowarn "SVECSZ" \
+	-nowarn "CUVWSI"
 
+SIM_GUI ?= 0
+SIM_GUI_OPTS = $(if $(filter 1,$(SIM_GUI)),-gui +define+GUI)
+
+# ============================================================
+# RTL simulation settings (make sim_rtl)
+# ============================================================
+SIM_RTL_TOP       ?= counter_tb
+SIM_RTL_TB        ?= $(ENV_DESIGN_DIR)/$(SIM_RTL_TOP).syn.sv
+SIM_RTL_LIST      ?= $(ENV_RTL_LIST)
+SIM_RTL_FILES     ?= -F "$(SIM_RTL_LIST)"
+SIM_RTL_OPTS      ?=
+
+# ============================================================
+# Netlist simulation settings (with or without SDF)
+# ============================================================
+SIM_NETLIST_TOP   ?= counter_tb
+SIM_NETLIST_TB    ?= $(ENV_DESIGN_DIR)/$(SIM_TOP).syn.sv
+SIM_NETLIST_OPTS  ?=
+
+export SIM_TOP = $(SIM_NETLIST_TOP)
 export SIM_NETLIST              = $(INNOVUS_IMPL_OUTPUT_DIR)/$(ENV_DESIGN).v
 export SIM_STDCELL_MODEL        = $(PDK_DIR)/NanGate45/verilog/NangateOpenCellLibrary.v
-export SIM_TB                   = $(ENV_DESIGN_DIR)/$(SIM_TOP).syn.sv
+export SIM_TB                   = $(SIM_NETLIST_TB)
 
 export SIM_FILES                = \
-	$(SIM_TB) \
-	$(SIM_NETLIST) \
-	-v $(SIM_STDCELL_MODEL)
+	"$(SIM_TB)" \
+	"$(SIM_NETLIST)" \
+	-v "$(SIM_STDCELL_MODEL)"
 
 
 export SIM_SDF_FILE             = $(INNOVUS_IMPL_OUTPUT_DIR)/$(ENV_DESIGN).sdf
@@ -219,15 +246,6 @@ export SIM_SDF_LOG              = sdf.log
 export SIM_RUN_DIR              = $(PWD)/run/sim.sdf
 export SIM_LOG_DIR              = $(SIM_RUN_DIR)/logs
 export SIM_LOG                  = $(SIM_LOG_DIR)/xrun.log
-
-export SIM_OPTS                 = \
-	-access +rw \
-	-clean \
-	-seed random \
-	-timescale 1ns/1ps \
-	-disable_sem2009 \
-	-nowarn "SVECSZ" \
-	-nowarn "CUVWSI"
 
 SIM_SDF_DEFINES :=
 
@@ -478,18 +496,17 @@ sim_sdf_gui: $(SIM_RUN_DIR) $(SIM_LOG_DIR)
 # ----------------------------------------
 # Lab 6 simulation modes
 # ----------------------------------------
-SIM_RTL_TB ?= $(SIM_TB)
-SIM_RTL_FILES ?= -F $(ENV_RTL_LIST)
-SIM_GUI ?=
-SIM_GUI_OPTS = $(if $(filter 1,$(SIM_GUI)),-gui +define+GUI)
+sim_rtl: LAB6_SIM_INPUTS = "$(SIM_RTL_TB)" $(SIM_RTL_FILES)
+sim_rtl: LAB6_SIM_REQUIRED = "$(SIM_RTL_TB)"
+sim_rtl: LAB6_SIM_TOP = $(SIM_RTL_TOP)
+sim_rtl: LAB6_SIM_OPTS = $(SIM_RTL_OPTS)
 
-sim_rtl: LAB6_SIM_INPUTS = $(SIM_RTL_TB) $(SIM_RTL_FILES)
-sim_rtl: LAB6_SIM_REQUIRED = $(SIM_RTL_TB) $(ENV_RTL_LIST)
-
+sim_netlist sim_netlist_mo_sdf: LAB6_SIM_TOP = $(SIM_TOP)
+sim_netlist sim_netlist_mo_sdf: LAB6_SIM_OPTS = $(SIM_NETLIST_OPTS)
 sim_netlist sim_netlist_mo_sdf: LAB6_SIM_INPUTS = $(SIM_FILES)
-sim_netlist sim_netlist_mo_sdf: LAB6_SIM_REQUIRED = $(SIM_TB) $(SIM_NETLIST) $(SIM_STDCELL_MODEL)
+sim_netlist sim_netlist_mo_sdf: LAB6_SIM_REQUIRED = "$(SIM_TB)" "$(SIM_NETLIST)" "$(SIM_STDCELL_MODEL)"
 
-sim_netlist_mo_sdf: LAB6_SIM_REQUIRED += $(SIM_SDF_FILE)
+sim_netlist_mo_sdf: LAB6_SIM_REQUIRED += "$(SIM_SDF_FILE)"
 sim_netlist_mo_sdf: LAB6_SIM_DEFINES = $(SIM_SDF_DEFINES)
 sim_netlist_mo_sdf: LAB6_SIM_CHECK_SDF = test -n "$(strip $(SIM_SDF_FILE))" || { echo "ERROR: SIM_SDF_FILE is empty."; exit 1; }
 
@@ -502,8 +519,8 @@ sim_rtl sim_netlist sim_netlist_mo_sdf:
 	done
 	mkdir -p "$(LAB6_SIM_DIR)/logs"
 	cd "$(LAB6_SIM_DIR)" && set -o pipefail && \
-		$(ENV_XRUN) $(SIM_OPTS) $(SIM_GUI_OPTS) $(LAB6_SIM_DEFINES) \
-			$(LAB6_SIM_INPUTS) -top $(SIM_TOP) 2>&1 | tee "logs/xrun.log"
+		$(ENV_XRUN) $(SIM_OPTS) $(LAB6_SIM_OPTS) $(SIM_GUI_OPTS) $(LAB6_SIM_DEFINES) \
+			$(LAB6_SIM_INPUTS) -top $(LAB6_SIM_TOP) 2>&1 | tee "logs/xrun.log"
 
 .PHONY: sim_rtl sim_netlist sim_netlist_mo_sdf
 
