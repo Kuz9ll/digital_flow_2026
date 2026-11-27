@@ -476,6 +476,38 @@ sim_sdf_gui: $(SIM_RUN_DIR) $(SIM_LOG_DIR)
 
 
 # ----------------------------------------
+# Lab 6 simulation modes
+# ----------------------------------------
+SIM_RTL_TB ?= $(SIM_TB)
+SIM_RTL_FILES ?= -F $(ENV_RTL_LIST)
+SIM_GUI ?=
+SIM_GUI_OPTS = $(if $(filter 1,$(SIM_GUI)),-gui +define+GUI)
+
+sim_rtl: LAB6_SIM_INPUTS = $(SIM_RTL_TB) $(SIM_RTL_FILES)
+sim_rtl: LAB6_SIM_REQUIRED = $(SIM_RTL_TB) $(ENV_RTL_LIST)
+
+sim_netlist sim_netlist_mo_sdf: LAB6_SIM_INPUTS = $(SIM_FILES)
+sim_netlist sim_netlist_mo_sdf: LAB6_SIM_REQUIRED = $(SIM_TB) $(SIM_NETLIST) $(SIM_STDCELL_MODEL)
+
+sim_netlist_mo_sdf: LAB6_SIM_REQUIRED += $(SIM_SDF_FILE)
+sim_netlist_mo_sdf: LAB6_SIM_DEFINES = $(SIM_SDF_DEFINES)
+sim_netlist_mo_sdf: LAB6_SIM_CHECK_SDF = test -n "$(strip $(SIM_SDF_FILE))" || { echo "ERROR: SIM_SDF_FILE is empty."; exit 1; }
+
+sim_rtl sim_netlist sim_netlist_mo_sdf: SHELL := /bin/bash
+sim_rtl sim_netlist sim_netlist_mo_sdf: LAB6_SIM_DIR = $(CURDIR)/run/$@
+sim_rtl sim_netlist sim_netlist_mo_sdf:
+	@$(if $(LAB6_SIM_CHECK_SDF),$(LAB6_SIM_CHECK_SDF),:)
+	@for input in $(LAB6_SIM_REQUIRED); do \
+		test -f "$$input" || { echo "ERROR: File not found: $$input"; exit 1; }; \
+	done
+	mkdir -p "$(LAB6_SIM_DIR)/logs"
+	cd "$(LAB6_SIM_DIR)" && set -o pipefail && \
+		$(ENV_XRUN) $(SIM_OPTS) $(SIM_GUI_OPTS) $(LAB6_SIM_DEFINES) \
+			$(LAB6_SIM_INPUTS) -top $(SIM_TOP) 2>&1 | tee "logs/xrun.log"
+
+.PHONY: sim_rtl sim_netlist sim_netlist_mo_sdf
+
+# ----------------------------------------
 # Clean
 # ----------------------------------------
 clean:
