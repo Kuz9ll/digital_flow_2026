@@ -40,3 +40,19 @@ add_fillers -prefix  FILLER
 write_db ../../out/${TASK_NAME}_fix_hold.innovus.db
 
 
+# -------
+report_timing -to count_reg[0]
+eco_add_repeater -cells CLKBUF_X1 -pins count_reg[0]/D
+eco_add_repeater -cells CLKBUF_X1 -pins count_reg[0]/D
+eco_add_repeater -cells CLKBUF_X1 -pins count_reg[0]/D
+eco_add_repeater -cells CLKBUF_X1 -pins count_reg[0]/D
+eco_add_repeater -cells CLKBUF_X1 -pins count_reg[0]/D
+eco_add_repeater -cells CLKBUF_X1 -pins count_reg[0]/D
+eco_add_repeater -cells CLKBUF_X1 -pins count_reg[0]/D
+eco_add_repeater -cells CLKBUF_X1 -pins count_reg[0]/D
+eco_add_repeater -cells CLKBUF_X1 -pins count_reg[0]/D
+eco_add_repeater -cells CLKBUF_X1 -pins count_reg[0]/D
+eco_add_repeater -cells CLKBUF_X1 -pins count_reg[0]/D
+eco_add_repeater -cells CLKBUF_X1 -pins count_reg[0]/D
+eco_add_repeater -cells CLKBUF_X1 -pins count_reg[0]/D
+eco_add_repeater -cells CLKBUF_X1 -pins count_reg[0]/D

@@ -14,13 +14,29 @@ module counter_tb;
         .count  (count)
     );
 
+    // --------------------------------------------------------
+    // SDF annotation (only when SDF_FILE is defined via +define+)
+    // --------------------------------------------------------
+    `ifdef SDF_FILE
+    initial begin
+        $display("Annotating SDF: %s", `SDF_FILE);
+        $sdf_annotate(`SDF_FILE, counter_tb.dut, , "sdf.log", `SDF_MTM);
+    end
+    `endif
+
+
+    // --------------------------------------------------------
     // Clock generation
+    // --------------------------------------------------------
     initial begin
         clk = 0;
-        forever #5 clk = ~clk;
+        forever #0.25 clk = ~clk;
     end
 
+
+    // --------------------------------------------------------
     // Test sequence
+    // --------------------------------------------------------
     initial begin
         rst_n  = 0;
         enable = 0;
@@ -37,7 +53,11 @@ module counter_tb;
 
         if (count !== 8'd0) begin
             $display("[FAILED] Reset: expected count = 0, got %0d", count);
-            $finish;
+            `ifdef GUI
+                $stop;
+            `else
+                $finish;
+            `endif
         end
 
         $display("[PASSED] Reset");
@@ -58,7 +78,11 @@ module counter_tb;
                     "[FAILED] Counting: expected count = %0d, got %0d",
                     i, count
                 );
-                $finish;
+                `ifdef GUI
+                    $stop;
+                `else
+                    $finish;
+                `endif
             end
         end
 
@@ -78,7 +102,11 @@ module counter_tb;
                     "[FAILED] Hold: expected count = 5, got %0d",
                     count
                 );
-                $finish;
+                `ifdef GUI
+                    $stop;
+                `else
+                    $finish;
+                `endif
             end
         end
 
@@ -98,7 +126,11 @@ module counter_tb;
                     "[FAILED] Continue counting: expected count = %0d, got %0d",
                     i, count
                 );
-                $finish;
+                `ifdef GUI
+                    $stop;
+                `else
+                    $finish;
+                `endif
             end
         end
 
@@ -111,7 +143,11 @@ module counter_tb;
         $display("ALL TESTS PASSED");
         $display("========================================");
 
-        $finish;
+        `ifdef GUI
+            $stop;
+        `else
+            $finish;
+        `endif
     end
 
 endmodule

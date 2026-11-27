@@ -16,6 +16,8 @@ user_place
 user_clock_tree_synthesis
 user_route
 
+suspend
+
 user_extract_rc
 
 # user_write_def

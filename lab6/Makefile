@@ -212,7 +212,7 @@ export SIM_OPTS                 = \
 # RTL simulation settings (make sim_rtl)
 # ============================================================
 SIM_RTL_TOP       ?= counter_tb
-SIM_RTL_TB        ?= $(ENV_DESIGN_DIR)/$(SIM_RTL_TOP).syn.sv
+SIM_TB        ?= $(ENV_DESIGN_DIR)/$(SIM_RTL_TOP).sv
 SIM_RTL_LIST      ?= $(ENV_RTL_LIST)
 SIM_RTL_FILES     ?= -F "$(SIM_RTL_LIST)"
 SIM_RTL_OPTS      ?=
@@ -221,13 +221,18 @@ SIM_RTL_OPTS      ?=
 # Netlist simulation settings (with or without SDF)
 # ============================================================
 SIM_NETLIST_TOP   ?= counter_tb
-SIM_NETLIST_TB    ?= $(ENV_DESIGN_DIR)/$(SIM_TOP).syn.sv
+
 SIM_NETLIST_OPTS  ?=
 
 export SIM_TOP = $(SIM_NETLIST_TOP)
-export SIM_NETLIST              = $(INNOVUS_IMPL_OUTPUT_DIR)/$(ENV_DESIGN).v
+
+export CASE = normal
+# export CASE = setup_viol
+
+
+export SIM_NETLIST              = $(ENV_DESIGN_DIR)/for_sim/$(CASE)/$(ENV_DESIGN).v
 export SIM_STDCELL_MODEL        = $(PDK_DIR)/NanGate45/verilog/NangateOpenCellLibrary.v
-export SIM_TB                   = $(SIM_NETLIST_TB)
+
 
 export SIM_FILES                = \
 	"$(SIM_TB)" \
@@ -235,7 +240,7 @@ export SIM_FILES                = \
 	-v "$(SIM_STDCELL_MODEL)"
 
 
-export SIM_SDF_FILE             = $(INNOVUS_IMPL_OUTPUT_DIR)/$(ENV_DESIGN).sdf
+export SIM_SDF_FILE             = $(ENV_DESIGN_DIR)/for_sim/$(CASE)/$(ENV_DESIGN).sdf
 export SIM_SDF_SCOPE            = $(SIM_TOP).top_dut
 export SIM_SDF_MTM              = MAXIMUM
 export SIM_SDF_LOG              = sdf.log
@@ -441,12 +446,12 @@ voltus.gui: $(VOLTUS_RUN_DIR)
 sim_rtl sim_rtl_no_gui: SHELL := /bin/bash
 sim_rtl sim_rtl_no_gui:
 	@echo "=== Starting RTL Simulation ($@) ==="
-	@test -f "$(SIM_RTL_TB)" || { echo "ERROR: File not found: $(SIM_RTL_TB)"; exit 1; }
+	@test -f "$(SIM_TB)" || { echo "ERROR: File not found: $(SIM_TB)"; exit 1; }
 	mkdir -p "$(CURDIR)/run/$@/logs"
 	cd "$(CURDIR)/run/$@" && set -o pipefail && \
 		$(ENV_XRUN) $(SIM_OPTS) $(SIM_RTL_OPTS) \
 			$(if $(filter sim_rtl,$@),-gui +define+GUI) \
-			"$(SIM_RTL_TB)" $(SIM_RTL_FILES) -top $(SIM_RTL_TOP) 2>&1 | tee logs/xrun.log
+			"$(SIM_TB)" $(SIM_RTL_FILES) -top $(SIM_RTL_TOP) 2>&1 | tee logs/xrun.log
 	@echo "Log saved to: $(CURDIR)/run/$@/logs/xrun.log"
 
 # ----------------------------------------
